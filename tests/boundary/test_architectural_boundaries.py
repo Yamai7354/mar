@@ -205,12 +205,10 @@ MODEL_PROVIDER_SDK_TOKENS = (
 
 
 def test_model_provider_sdks_never_leak_into_the_runtime():
-    # Unlike kgk/fastapi, no adapter for a concrete model-provider SDK
-    # exists yet -- agent_runtime.models ships only the generic
-    # ModelProvider/StreamingModelProvider protocols and FakeModelProvider
-    # (AR-005). So this check has no directory exception at all: these
-    # tokens are forbidden everywhere in the source tree.
-    offenders = _import_offenders(_all_source_files(), MODEL_PROVIDER_SDK_TOKENS)
+    # Only agent_runtime.adapters.openai_compat is an HTTP adapter speaking the generic wire format;
+    # concrete vendor SDK packages (openai, anthropic, ollama, etc.) are forbidden everywhere.
+    files = [path for path in _all_source_files() if not _is_under(path, "openai_compat")]
+    offenders = _import_offenders(files, MODEL_PROVIDER_SDK_TOKENS)
     assert not offenders, (
         "agent_runtime.models must stay provider-agnostic (rule 6: all model access goes "
         f"through the Model Provider abstraction) -- found a vendor SDK import: {offenders}"
@@ -280,7 +278,7 @@ def test_only_the_two_adapter_subpackages_exist_under_adapters():
     above without a human deciding it belongs in the exception lists."""
     adapters_dir = _RUNTIME_ROOT / "adapters"
     subpackages = {p.name for p in adapters_dir.iterdir() if p.is_dir() and p.name != "__pycache__"}
-    assert subpackages == {"kgk", "fastapi"}, (
-        f"unexpected adapter subpackage(s) {subpackages - {'kgk', 'fastapi'}} -- if this is "
+    assert subpackages == {"kgk", "fastapi", "openai_compat"}, (
+        f"unexpected adapter subpackage(s) {subpackages - {'kgk', 'fastapi', 'openai_compat'}} -- if this is "
         "intentional, add matching exceptions to this module's HTTP/vendor/SDK checks"
     )

@@ -23,6 +23,9 @@ dev = [
 fastapi = [
     "fastapi>=0.110,<1",
 ]
+openai_compat = [
+    "httpx>=0.27",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_runtime"]
