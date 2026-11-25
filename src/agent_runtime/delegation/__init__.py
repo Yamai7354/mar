@@ -29,11 +29,14 @@ than adding new code for it.
 
 from __future__ import annotations
 
+from agent_runtime.delegation.background import BackgroundRecord, BackgroundRuns
 from agent_runtime.delegation.delegator import CHILD_RUN_FAILURE_ACTION, ChildRunDelegator
 from agent_runtime.delegation.outcome import ChildRunOutcome
 from agent_runtime.delegation.propagation import as_execution_outcome
 
 __all__ = [
+    "BackgroundRecord",
+    "BackgroundRuns",
     "CHILD_RUN_FAILURE_ACTION",
     "ChildRunDelegator",
     "ChildRunOutcome",

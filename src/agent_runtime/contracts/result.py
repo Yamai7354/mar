@@ -33,6 +33,20 @@ class RunResult(BaseModel):
         default_factory=list, description="Events emitted during this run, in emission order."
     )
     metadata: RunMetadata = Field(default_factory=RunMetadata)
+    committed: bool = Field(
+        default=False,
+        description=(
+            "True when the executor entered its commit phase (RunControl.begin_commit) -- "
+            "the run's durable effects may exist regardless of status."
+        ),
+    )
+    warnings: list[RunError] = Field(
+        default_factory=list,
+        description=(
+            "Non-fatal conditions, e.g. a cancellation, deadline, budget, or post-run policy "
+            "decision that arrived after the run had committed."
+        ),
+    )
 
     @model_validator(mode="after")
     def _failed_or_cancelled_needs_reason(self) -> "RunResult":
@@ -52,6 +66,8 @@ class RunResult(BaseModel):
         events: list[RuntimeEvent] | None = None,
         diagnostics: dict[str, Any] | None = None,
         metadata: RunMetadata | None = None,
+        committed: bool = False,
+        warnings: list[RunError] | None = None,
     ) -> "RunResult":
         """Build a successful ``RunResult``."""
         return cls(
@@ -64,6 +80,8 @@ class RunResult(BaseModel):
             events=events or [],
             diagnostics=diagnostics or {},
             metadata=(metadata or RunMetadata()).completed(),
+            committed=committed,
+            warnings=warnings or [],
         )
 
     @classmethod
@@ -79,6 +97,8 @@ class RunResult(BaseModel):
         events: list[RuntimeEvent] | None = None,
         diagnostics: dict[str, Any] | None = None,
         metadata: RunMetadata | None = None,
+        committed: bool = False,
+        warnings: list[RunError] | None = None,
     ) -> "RunResult":
         """Build a failed (or timed-out / cancelled) ``RunResult``.
 
@@ -97,4 +117,6 @@ class RunResult(BaseModel):
             events=events or [],
             diagnostics=diagnostics or {},
             metadata=(metadata or RunMetadata()).completed(),
+            committed=committed,
+            warnings=warnings or [],
         )

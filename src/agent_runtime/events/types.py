@@ -27,6 +27,14 @@ class EventType(str, Enum):
     RUN_COMPLETED = "RunCompleted"
     RUN_FAILED = "RunFailed"
     RUN_CANCELLED = "RunCancelled"
+    RUN_QUEUED = "RunQueued"
+    COMMIT_STARTED = "CommitStarted"
+    RUN_COMMITTED = "RunCommitted"
+    RUN_WARNING = "RunWarning"
+
+    # --- executor progress (emitted live through RunControl.emit) ---
+    STAGE_STARTED = "StageStarted"
+    STAGE_COMPLETED = "StageCompleted"
 
     # --- context assembly (AR-008) ---
     CONTEXT_REQUESTED = "ContextRequested"
@@ -40,6 +48,11 @@ class EventType(str, Enum):
     # --- model calls (AR-005) ---
     MODEL_REQUESTED = "ModelRequested"
     MODEL_RESPONDED = "ModelResponded"
+    MODEL_RETRIED = "ModelRetried"
+
+    # --- embedding calls ---
+    EMBEDDING_REQUESTED = "EmbeddingRequested"
+    EMBEDDING_RESPONDED = "EmbeddingResponded"
 
     # --- tool calls (AR-006) ---
     TOOL_REQUESTED = "ToolRequested"

@@ -21,12 +21,26 @@ from agent_runtime.models.contracts import (
     ModelResponse,
     ModelResponseChunk,
 )
+from agent_runtime.models.embeddings import EmbeddingProvider, EmbeddingRequest, EmbeddingResponse
 from agent_runtime.models.fakes import FakeModelProvider
+from agent_runtime.models.metered import (
+    MeteredEmbeddingProvider,
+    MeteredModelProvider,
+    ProviderCallError,
+    classify_provider_error,
+)
 from agent_runtime.models.provider import ModelProvider, StreamingModelProvider
 from agent_runtime.models.registry import DuplicateModelError, ModelNotFoundError, ModelRegistry
 
 __all__ = [
     "DuplicateModelError",
+    "EmbeddingProvider",
+    "EmbeddingRequest",
+    "EmbeddingResponse",
+    "MeteredEmbeddingProvider",
+    "MeteredModelProvider",
+    "ProviderCallError",
+    "classify_provider_error",
     "FakeModelProvider",
     "ModelCapabilities",
     "ModelMessage",

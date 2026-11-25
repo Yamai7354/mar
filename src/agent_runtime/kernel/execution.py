@@ -30,6 +30,11 @@ class ExecutionOutcome(BaseModel):
         default_factory=list,
         description="Events the executor emitted internally (e.g. ModelRequested, ToolCompleted in later tickets).",
     )
+    committed: bool = Field(
+        default=False,
+        description="The executor's durable effects were committed (also inferred from RunControl).",
+    )
+    warnings: list[RunError] = Field(default_factory=list, description="Non-fatal conditions to report.")
 
     @classmethod
     def ok(
@@ -39,6 +44,8 @@ class ExecutionOutcome(BaseModel):
         usage: UsageRecord | None = None,
         diagnostics: dict[str, Any] | None = None,
         events: list[RuntimeEvent] | None = None,
+        committed: bool = False,
+        warnings: list[RunError] | None = None,
     ) -> "ExecutionOutcome":
         """Build a successful outcome."""
         return cls(
@@ -47,6 +54,8 @@ class ExecutionOutcome(BaseModel):
             usage=usage or UsageRecord(),
             diagnostics=diagnostics or {},
             events=events or [],
+            committed=committed,
+            warnings=warnings or [],
         )
 
     @classmethod

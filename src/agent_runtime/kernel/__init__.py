@@ -7,6 +7,15 @@ when a real one hasn't been wired up yet. See ``runtime.py`` for the
 coordination flow and the architectural constraints it follows.
 """
 
+from agent_runtime.kernel.control import (
+    BudgetExceededError,
+    CommitState,
+    RunCancelledError,
+    RunControl,
+    current_run_control,
+    get_run_control,
+    run_control_scope,
+)
 from agent_runtime.kernel.defaults import AllowAllPolicyGate, InMemoryEventPublisher, NullEventPublisher
 from agent_runtime.kernel.execution import ExecutionOutcome
 from agent_runtime.kernel.protocols import (
@@ -18,7 +27,7 @@ from agent_runtime.kernel.protocols import (
     PolicyGate,
     ResolvedAgent,
 )
-from agent_runtime.kernel.runtime import AgentRuntime
+from agent_runtime.kernel.runtime import AgentRuntime, RunHandle
 
 __all__ = [
     "AgentExecutor",
@@ -26,6 +35,8 @@ __all__ = [
     "AgentResolver",
     "AgentRuntime",
     "AllowAllPolicyGate",
+    "BudgetExceededError",
+    "CommitState",
     "EventPublisher",
     "ExecutionOutcome",
     "InMemoryEventPublisher",
@@ -33,4 +44,10 @@ __all__ = [
     "PolicyDecision",
     "PolicyGate",
     "ResolvedAgent",
+    "RunCancelledError",
+    "RunControl",
+    "RunHandle",
+    "current_run_control",
+    "get_run_control",
+    "run_control_scope",
 ]

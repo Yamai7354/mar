@@ -20,10 +20,23 @@ TICKET_EVENT_NAMES = (
     "StateChanged",
 )
 
+# Execution-control events added with the run-control/commit-gate work.
+EXECUTION_CONTROL_EVENT_NAMES = (
+    "RunQueued",
+    "CommitStarted",
+    "RunCommitted",
+    "RunWarning",
+    "StageStarted",
+    "StageCompleted",
+    "ModelRetried",
+    "EmbeddingRequested",
+    "EmbeddingResponded",
+)
+
 
 def test_catalog_covers_every_event_named_in_the_ticket():
     catalog_values = {member.value for member in EventType}
-    assert catalog_values == set(TICKET_EVENT_NAMES)
+    assert catalog_values == set(TICKET_EVENT_NAMES) | set(EXECUTION_CONTROL_EVENT_NAMES)
 
 
 @pytest.mark.parametrize("name", TICKET_EVENT_NAMES)

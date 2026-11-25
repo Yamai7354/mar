@@ -79,7 +79,13 @@ result = await runtime.run(
 )
 ```
 
-`my_executor` is any implementation of the runtime's agent-executor contract. It can be composed from a model provider, tool bus, memory gateway, context providers, policies, state providers, and hooks without adding application-specific behavior to the kernel.
+`my_executor` is any implementation of the runtime's agent-executor contract.
+
+For applications with durable side effects, blocking domain code, or live
+progress, see "Run control" in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md):
+`AgentRuntime.start()` handles, live events, the commit gate
+(`RunControl.begin_commit()`), per-session serialization, metered providers,
+and `BackgroundRuns`. It can be composed from a model provider, tool bus, memory gateway, context providers, policies, state providers, and hooks without adding application-specific behavior to the kernel.
 
 A complete runnable consumer lives in [`examples/quickstart_integration`](examples/quickstart_integration).
 
