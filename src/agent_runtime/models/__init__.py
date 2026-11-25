@@ -23,6 +23,7 @@ from agent_runtime.models.contracts import (
 )
 from agent_runtime.models.embeddings import EmbeddingProvider, EmbeddingRequest, EmbeddingResponse
 from agent_runtime.models.fakes import FakeModelProvider
+from agent_runtime.models.logging import LoggingModelProvider, PromptRecord, PromptSink
 from agent_runtime.models.metered import (
     MeteredEmbeddingProvider,
     MeteredModelProvider,
@@ -37,11 +38,10 @@ __all__ = [
     "EmbeddingProvider",
     "EmbeddingRequest",
     "EmbeddingResponse",
+    "FakeModelProvider",
+    "LoggingModelProvider",
     "MeteredEmbeddingProvider",
     "MeteredModelProvider",
-    "ProviderCallError",
-    "classify_provider_error",
-    "FakeModelProvider",
     "ModelCapabilities",
     "ModelMessage",
     "ModelNotFoundError",
@@ -50,5 +50,9 @@ __all__ = [
     "ModelRequest",
     "ModelResponse",
     "ModelResponseChunk",
+    "PromptRecord",
+    "PromptSink",
+    "ProviderCallError",
     "StreamingModelProvider",
+    "classify_provider_error",
 ]
