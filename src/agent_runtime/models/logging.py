@@ -17,6 +17,11 @@ from agent_runtime.models.contracts import (
     ModelResponse,
     ModelResponseChunk,
 )
+from agent_runtime.models.embeddings import (
+    EmbeddingProvider,
+    EmbeddingRequest,
+    EmbeddingResponse,
+)
 from agent_runtime.models.provider import ModelProvider, StreamingModelProvider
 
 
@@ -171,3 +176,76 @@ class LoggingModelProvider:
                 await self._sink.log_prompt(record)
             except Exception:
                 pass
+
+
+class LoggingEmbeddingProvider:
+    """Wraps an EmbeddingProvider to log every batch embedding call to a PromptSink (M2/M3)."""
+
+    def __init__(
+        self,
+        inner: EmbeddingProvider,
+        sink: PromptSink,
+        *,
+        role: str = "embed",
+        model_id: str | None = None,
+    ) -> None:
+        self._inner = inner
+        self._sink = sink
+        self._role = role
+        self._model_id = model_id
+
+    @property
+    def inner(self) -> EmbeddingProvider:
+        return self._inner
+
+    def _extract_context(self, request: EmbeddingRequest) -> tuple[str | None, str | None, str | None]:
+        control = current_run_control()
+        if control is not None:
+            ctx = control.context
+            return ctx.run_id, ctx.session_id, ctx.agent_id
+        run_id = request.metadata.get("run_id")
+        session_id = request.metadata.get("session_id")
+        agent_id = request.metadata.get("agent_id")
+        return run_id, session_id, agent_id
+
+    async def embed(self, request: EmbeddingRequest) -> EmbeddingResponse:
+        run_id, session_id, agent_id = self._extract_context(request)
+        model_id = request.model or self._model_id
+        role = request.metadata.get("role", self._role)
+
+        started = time.perf_counter()
+        error_msg: str | None = None
+        response: EmbeddingResponse | None = None
+        try:
+            response = await self._inner.embed(request)
+            return response
+        except Exception as exc:
+            error_msg = str(exc) or exc.__class__.__name__
+            raise
+        finally:
+            elapsed = round((time.perf_counter() - started) * 1000, 2)
+            usage = response.usage if response is not None else UsageRecord()
+            output = {
+                "dimensions": response.dimensions if response is not None else 0,
+                "count": len(response.vectors) if response is not None else 0,
+            }
+            messages = [ModelMessage(role="user", content=t) for t in request.texts]
+            record = PromptRecord(
+                run_id=run_id,
+                session_id=session_id,
+                agent_id=agent_id,
+                role=role,
+                model_id=model_id,
+                messages=messages,
+                parameters={"texts_count": len(request.texts)},
+                output=output,
+                usage=usage,
+                latency_ms=elapsed,
+                error=error_msg,
+                metadata=request.metadata,
+            )
+            try:
+                await self._sink.log_prompt(record)
+            except Exception:
+                pass
+

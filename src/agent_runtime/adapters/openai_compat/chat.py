@@ -15,7 +15,6 @@ except ImportError:  # pragma: no cover
 from agent_runtime.contracts import RunError, UsageRecord
 from agent_runtime.models.contracts import (
     ModelCapabilities,
-    ModelMessage,
     ModelRequest,
     ModelResponse,
     ModelResponseChunk,

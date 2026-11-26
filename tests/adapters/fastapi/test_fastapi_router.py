@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from agent_runtime.adapters.fastapi import create_runtime_router
-from fastapi_doubles import EchoExecutor, FakeAgentResolver, SlowExecutor, build_test_app
+from fastapi_doubles import EchoExecutor, FakeAgentResolver, build_test_app
 
 
 def test_health_returns_ok():

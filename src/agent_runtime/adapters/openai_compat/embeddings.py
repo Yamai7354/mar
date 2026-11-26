@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any
+import time
 
 try:
     import httpx
@@ -11,11 +11,13 @@ except ImportError:  # pragma: no cover
     httpx = None  # type: ignore[assignment]
 
 from agent_runtime.contracts import RunError, UsageRecord
+from agent_runtime.kernel.control import current_run_control
+from agent_runtime.models.contracts import ModelMessage
 from agent_runtime.models.embeddings import (
-    EmbeddingProvider,
     EmbeddingRequest,
     EmbeddingResponse,
 )
+from agent_runtime.models.logging import PromptRecord, PromptSink
 from agent_runtime.models.metered import ProviderCallError
 from agent_runtime.adapters.openai_compat.endpoint import local_endpoint
 
@@ -36,6 +38,7 @@ class OpenAICompatEmbeddingProvider:
         timeout: float = 60.0,
         client: httpx.AsyncClient | None = None,
         allowed_endpoints: tuple[str, ...] = (),
+        sink: PromptSink | None = None,
     ) -> None:
         if httpx is None:  # pragma: no cover
             raise RuntimeError("httpx is required to use OpenAICompatEmbeddingProvider. Install with `pip install httpx`.")
@@ -45,6 +48,7 @@ class OpenAICompatEmbeddingProvider:
         self.key_env = key_env
         self.timeout = timeout
         self._client = client
+        self.sink = sink
 
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -67,6 +71,9 @@ class OpenAICompatEmbeddingProvider:
 
         client = self._client or httpx.AsyncClient(timeout=self.timeout, trust_env=False)
         should_close = self._client is None
+        started = time.perf_counter()
+        error_msg: str | None = None
+        result_response: EmbeddingResponse | None = None
         try:
             payload = {
                 "model": model_name,
@@ -91,14 +98,16 @@ class OpenAICompatEmbeddingProvider:
                 },
             )
 
-            return EmbeddingResponse(
+            result_response = EmbeddingResponse(
                 vectors=vectors,
                 model=model_name,
                 dimensions=dimensions,
                 usage=usage,
                 metadata={"raw_model": data.get("model", model_name)},
             )
+            return result_response
         except Exception as exc:
+            error_msg = str(exc) or exc.__class__.__name__
             if isinstance(exc, (ValueError, ProviderCallError)):
                 raise
             retryable = isinstance(exc, (httpx.TimeoutException, httpx.NetworkError, ConnectionError, TimeoutError))
@@ -112,5 +121,34 @@ class OpenAICompatEmbeddingProvider:
             )
             raise ProviderCallError(error) from exc
         finally:
+            if self.sink is not None:
+                elapsed = round((time.perf_counter() - started) * 1000, 2)
+                control = current_run_control()
+                run_id = control.context.run_id if control else request.metadata.get("run_id")
+                session_id = control.context.session_id if control else request.metadata.get("session_id")
+                agent_id = control.context.agent_id if control else request.metadata.get("agent_id")
+                messages = [ModelMessage(role="user", content=t) for t in request.texts]
+                output = {
+                    "dimensions": result_response.dimensions if result_response is not None else 0,
+                    "count": len(result_response.vectors) if result_response is not None else 0,
+                }
+                record = PromptRecord(
+                    run_id=run_id,
+                    session_id=session_id,
+                    agent_id=agent_id,
+                    role=request.metadata.get("role", "embed"),
+                    model_id=result_response.model if result_response is not None else model_name,
+                    messages=messages,
+                    parameters={"texts_count": len(request.texts)},
+                    output=output,
+                    usage=result_response.usage if result_response is not None else UsageRecord(),
+                    latency_ms=elapsed,
+                    error=error_msg,
+                    metadata=request.metadata,
+                )
+                try:
+                    await self.sink.log_prompt(record)
+                except Exception:
+                    pass
             if should_close:
                 await client.aclose()

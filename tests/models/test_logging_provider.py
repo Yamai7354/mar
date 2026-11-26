@@ -6,13 +6,15 @@ import pytest
 
 from agent_runtime.contracts import UsageRecord
 from agent_runtime.models import (
+    EmbeddingRequest,
+    EmbeddingResponse,
     FakeModelProvider,
+    LoggingEmbeddingProvider,
     LoggingModelProvider,
     ModelMessage,
     ModelRequest,
     ModelResponse,
     PromptRecord,
-    PromptSink,
 )
 
 
@@ -96,3 +98,34 @@ async def test_logging_provider_streaming():
     rec = sink.records[0]
     assert rec.output == "".join(chunks)
     assert rec.error is None
+
+
+@pytest.mark.asyncio
+async def test_logging_embedding_provider_records_batch_call():
+    sink = InMemoryPromptSink()
+
+    class FakeEmbeddingProvider:
+        async def embed(self, request: EmbeddingRequest) -> EmbeddingResponse:
+            return EmbeddingResponse(
+                vectors=[[0.1 * i, 0.2 * i] for i in range(len(request.texts))],
+                model="test-embed-model",
+                dimensions=2,
+                usage=UsageRecord(extra={"embedding_calls": 1, "embedded_texts": len(request.texts)}),
+            )
+
+    provider = LoggingEmbeddingProvider(FakeEmbeddingProvider(), sink, role="embed", model_id="test-embed-model")
+    req = EmbeddingRequest(
+        texts=["chunk A", "chunk B"],
+        metadata={"session_id": "sess-recall", "agent_id": "char:ruoxi"},
+    )
+    res = await provider.embed(req)
+
+    assert len(res.vectors) == 2
+    assert len(sink.records) == 1
+    rec = sink.records[0]
+    assert rec.role == "embed"
+    assert rec.model_id == "test-embed-model"
+    assert rec.session_id == "sess-recall"
+    assert rec.agent_id == "char:ruoxi"
+    assert rec.output == {"dimensions": 2, "count": 2}
+    assert rec.parameters == {"texts_count": 2}

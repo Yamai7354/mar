@@ -8,7 +8,6 @@ nothing here is a new runtime mechanism.
 
 from __future__ import annotations
 
-from typing import Any
 
 from agent_runtime.contracts import RunContext, RunError
 from agent_runtime.kernel import ExecutionOutcome

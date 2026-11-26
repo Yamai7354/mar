@@ -23,7 +23,12 @@ from agent_runtime.models.contracts import (
 )
 from agent_runtime.models.embeddings import EmbeddingProvider, EmbeddingRequest, EmbeddingResponse
 from agent_runtime.models.fakes import FakeModelProvider
-from agent_runtime.models.logging import LoggingModelProvider, PromptRecord, PromptSink
+from agent_runtime.models.logging import (
+    LoggingEmbeddingProvider,
+    LoggingModelProvider,
+    PromptRecord,
+    PromptSink,
+)
 from agent_runtime.models.metered import (
     MeteredEmbeddingProvider,
     MeteredModelProvider,
@@ -39,6 +44,7 @@ __all__ = [
     "EmbeddingRequest",
     "EmbeddingResponse",
     "FakeModelProvider",
+    "LoggingEmbeddingProvider",
     "LoggingModelProvider",
     "MeteredEmbeddingProvider",
     "MeteredModelProvider",

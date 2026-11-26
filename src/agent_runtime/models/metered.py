@@ -27,8 +27,9 @@ from agent_runtime.budget import RetryPolicy
 from agent_runtime.contracts import RunError, UsageRecord
 from agent_runtime.events import EventType
 from agent_runtime.kernel.control import RunControl, current_run_control
-from agent_runtime.models.contracts import ModelCapabilities, ModelRequest, ModelResponse
+from agent_runtime.models.contracts import ModelCapabilities, ModelMessage, ModelRequest, ModelResponse
 from agent_runtime.models.embeddings import EmbeddingProvider, EmbeddingRequest, EmbeddingResponse
+from agent_runtime.models.logging import PromptRecord, PromptSink
 from agent_runtime.models.provider import ModelProvider
 
 
@@ -188,12 +189,14 @@ class MeteredEmbeddingProvider:
         retry_policy: RetryPolicy | None = None,
         classify: Callable[[Exception], RunError] | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        sink: PromptSink | None = None,
     ) -> None:
         self._inner = inner
         self._name = name
         self._retry_policy = retry_policy
         self._classify = classify or (lambda exc: classify_provider_error(exc, source=f"embedding:{name}"))
         self._sleep = sleep
+        self._sink = sink
 
     @property
     def inner(self) -> EmbeddingProvider:
@@ -206,16 +209,54 @@ class MeteredEmbeddingProvider:
             extra["embedded_texts"] = extra.get("embedded_texts", 0) + len(request.texts)
             return response.usage.model_copy(update={"extra": extra})
 
-        return await _call_with_retries(
-            name=self._name,
-            kind="embedding",
-            call=lambda: self._inner.embed(request),
-            usage_of=usage_of,
-            request_payload={"texts": len(request.texts), "purpose": request.metadata.get("purpose")},
-            response_payload=lambda r: {"dimensions": r.dimensions},
-            retry_policy=self._retry_policy,
-            classify=self._classify,
-            preflight=lambda control: control.raise_if_cancelled(),
-            failed_usage=UsageRecord(extra={"embedding_calls": 1, "embedded_texts": len(request.texts)}),
-            sleep=self._sleep,
-        )
+        started = time.perf_counter()
+        error_msg: str | None = None
+        res: EmbeddingResponse | None = None
+        try:
+            res = await _call_with_retries(
+                name=self._name,
+                kind="embedding",
+                call=lambda: self._inner.embed(request),
+                usage_of=usage_of,
+                request_payload={"texts": len(request.texts), "purpose": request.metadata.get("purpose")},
+                response_payload=lambda r: {"dimensions": r.dimensions},
+                retry_policy=self._retry_policy,
+                classify=self._classify,
+                preflight=lambda control: control.raise_if_cancelled(),
+                failed_usage=UsageRecord(extra={"embedding_calls": 1, "embedded_texts": len(request.texts)}),
+                sleep=self._sleep,
+            )
+            return res
+        except Exception as exc:
+            error_msg = str(exc) or exc.__class__.__name__
+            raise
+        finally:
+            if self._sink is not None:
+                elapsed = round((time.perf_counter() - started) * 1000, 2)
+                control = current_run_control()
+                run_id = control.context.run_id if control else request.metadata.get("run_id")
+                session_id = control.context.session_id if control else request.metadata.get("session_id")
+                agent_id = control.context.agent_id if control else request.metadata.get("agent_id")
+                messages = [ModelMessage(role="user", content=t) for t in request.texts]
+                output = {
+                    "dimensions": res.dimensions if res is not None else 0,
+                    "count": len(res.vectors) if res is not None else 0,
+                }
+                record = PromptRecord(
+                    run_id=run_id,
+                    session_id=session_id,
+                    agent_id=agent_id,
+                    role=request.metadata.get("role", "embed"),
+                    model_id=res.model if res is not None else None,
+                    messages=messages,
+                    parameters={"texts_count": len(request.texts)},
+                    output=output,
+                    usage=res.usage if res is not None else UsageRecord(),
+                    latency_ms=elapsed,
+                    error=error_msg,
+                    metadata=request.metadata,
+                )
+                try:
+                    await self._sink.log_prompt(record)
+                except Exception:
+                    pass
