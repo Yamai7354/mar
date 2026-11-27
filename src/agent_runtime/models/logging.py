@@ -74,8 +74,14 @@ class LoggingModelProvider:
     def _extract_context(self, request: ModelRequest) -> tuple[str | None, str | None, str | None]:
         control = current_run_control()
         if control is not None:
-            ctx = control.context
-            return ctx.run_id, ctx.session_id, ctx.agent_id
+            ctx = getattr(control, "context", None)
+            if ctx is not None:
+                return ctx.run_id, ctx.session_id, ctx.agent_id
+            return (
+                getattr(control, "run_id", None) or request.metadata.get("run_id"),
+                request.metadata.get("session_id"),
+                request.metadata.get("agent_id"),
+            )
         run_id = request.metadata.get("run_id")
         session_id = request.metadata.get("session_id")
         agent_id = request.metadata.get("agent_id")
@@ -201,8 +207,14 @@ class LoggingEmbeddingProvider:
     def _extract_context(self, request: EmbeddingRequest) -> tuple[str | None, str | None, str | None]:
         control = current_run_control()
         if control is not None:
-            ctx = control.context
-            return ctx.run_id, ctx.session_id, ctx.agent_id
+            ctx = getattr(control, "context", None)
+            if ctx is not None:
+                return ctx.run_id, ctx.session_id, ctx.agent_id
+            return (
+                getattr(control, "run_id", None) or request.metadata.get("run_id"),
+                request.metadata.get("session_id"),
+                request.metadata.get("agent_id"),
+            )
         run_id = request.metadata.get("run_id")
         session_id = request.metadata.get("session_id")
         agent_id = request.metadata.get("agent_id")

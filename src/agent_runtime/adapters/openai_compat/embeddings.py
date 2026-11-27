@@ -124,9 +124,15 @@ class OpenAICompatEmbeddingProvider:
             if self.sink is not None:
                 elapsed = round((time.perf_counter() - started) * 1000, 2)
                 control = current_run_control()
-                run_id = control.context.run_id if control else request.metadata.get("run_id")
-                session_id = control.context.session_id if control else request.metadata.get("session_id")
-                agent_id = control.context.agent_id if control else request.metadata.get("agent_id")
+                ctx = getattr(control, "context", None) if control is not None else None
+                run_id = (
+                    ctx.run_id
+                    if ctx is not None
+                    else (getattr(control, "run_id", None) if control is not None else None)
+                    or request.metadata.get("run_id")
+                )
+                session_id = ctx.session_id if ctx is not None else request.metadata.get("session_id")
+                agent_id = ctx.agent_id if ctx is not None else request.metadata.get("agent_id")
                 messages = [ModelMessage(role="user", content=t) for t in request.texts]
                 output = {
                     "dimensions": result_response.dimensions if result_response is not None else 0,
