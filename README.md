@@ -35,7 +35,7 @@ src/agent_runtime/
     delegation/        Parent/child run execution
     diagnostics/       Event-backed traces and summaries
     reference_agents/  Small reusable example agents
-    adapters/          Optional FastAPI and KGK integrations
+    adapters/          Optional FastAPI, KGK (placeholder) and OpenAI-compatible HTTP integrations
 ```
 
 ## Installation
@@ -59,6 +59,17 @@ Install the optional FastAPI adapter dependencies with:
 ```bash
 pip install -e ".[fastapi]"
 ```
+
+Install the OpenAI-compatible HTTP adapter (`OpenAICompatChatProvider`,
+`OpenAICompatEmbeddingProvider`, for LM Studio, vLLM and similar servers) with:
+
+```bash
+pip install -e ".[openai_compat]"
+```
+
+`local_endpoint()` accepts only `http://` URLs on loopback, private or Tailscale
+(`100.64.0.0/10`) addresses unless an endpoint is explicitly allowed, and rejects
+credentials, queries and fragments in the URL.
 
 ## Minimal usage
 
@@ -85,9 +96,12 @@ For applications with durable side effects, blocking domain code, or live
 progress, see "Run control" in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md):
 `AgentRuntime.start()` handles, live events, the commit gate
 (`RunControl.begin_commit()`), per-session serialization, metered providers,
-and `BackgroundRuns`. It can be composed from a model provider, tool bus, memory gateway, context providers, policies, state providers, and hooks without adding application-specific behavior to the kernel.
+`LoggingModelProvider` / `LoggingEmbeddingProvider` with a `PromptSink` for
+prompt auditing, and `BackgroundRuns`. It can be composed from a model provider, tool bus, memory gateway, context providers, policies, state providers, and hooks without adding application-specific behavior to the kernel.
 
 A complete runnable consumer lives in [`examples/quickstart_integration`](examples/quickstart_integration).
+The main real consumer is CRS (`E:\ai\crs`, the character runtime that replaced APE),
+which uses MAR for model calls, run control and context assembly.
 
 ## Verification
 

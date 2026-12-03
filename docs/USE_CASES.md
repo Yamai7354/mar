@@ -127,6 +127,8 @@ for KGK's real API once it's confirmed; the adapter boundary
 (`adapters.kgk` is the only subpackage that knows KGK exists) doesn't
 change either way.
 
+**Status 2026-12-03:** KGK's real API now exists (`E:\ai\kgk`, `KnowledgeGraphKernel.scope(...)` / `character_runtime(...)`), but this Protocol has not been reconciled with it. MAR's main consumer, CRS (`E:\ai\crs`, which replaced APE in November 2026), does not use this adapter: it talks to KGK directly through its own `MemoryHub` and uses MAR for model calls, run control and the context pipeline.
+
 ## Capability-gated tool agent
 
 **Scenario:** an agent that can call tools, but only the ones it has been

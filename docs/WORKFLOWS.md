@@ -129,7 +129,8 @@ decision driven by whether a capability was granted.
    shape — this is an illustrative placeholder, not a binding to any real
    KGK SDK release, so adjust its methods to match KGK's actual API once
    you have it in hand (the same reconciliation the KGK adapter's own
-   docstring calls out).
+   docstring calls out). As of 2026-12-03 that reconciliation has not
+   been done; CRS uses KGK directly instead of this adapter.
 2. Wrap it: `KGKMemoryAdapter(client=my_kgk_client)`.
 3. Register it: `memory_registry.register("kgk", adapter)`.
 4. Build a `MemoryGateway(registry=memory_registry)` and use
@@ -201,8 +202,8 @@ delegated child — `trace.children` nests automatically by `parent_run_id`.
 
 ## Adding a new adapter safely
 
-Only two adapters exist today (`kgk`, `fastapi`), and AR-020's boundary
-suite pins that set explicitly — adding a third requires updating the test,
+Three adapters exist today (`kgk`, `fastapi`, `openai_compat`), and AR-020's boundary
+suite pins that set explicitly — adding another requires updating the test,
 not just the code:
 
 1. Create `src/agent_runtime/adapters/<name>/`. Only this subpackage may

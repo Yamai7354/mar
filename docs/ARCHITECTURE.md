@@ -27,7 +27,9 @@ alone, so it stays a reliable map of the code as it exists today.
   never automatic.
 - **Optional adapters isolate external dependencies.** Only
   `adapters/kgk` may know about KGK; only `adapters/fastapi` may import
-  FastAPI. Every other subpackage works with neither installed.
+  FastAPI; only `adapters/openai_compat` speaks the OpenAI-compatible HTTP
+  wire format (through `httpx`, not a vendor SDK). Every other subpackage
+  works with none of them installed.
 
 ## Dependency direction
 
@@ -44,15 +46,16 @@ flowchart TD
 
     Interfaces -. implemented by .-> KGKAdapter["adapters.kgk.KGKMemoryAdapter"]
     KGKAdapter -. wraps .-> KGK[("KGK\n(external)")]
-    Interfaces -. implemented by .-> ModelAdapters["Ollama / OpenAI / llama.cpp\nModelProvider implementations\n(project-supplied)"]
+    Interfaces -. implemented by .-> OAC["adapters.openai_compat\nOpenAICompatChatProvider /\nOpenAICompatEmbeddingProvider"]
+    Interfaces -. implemented by .-> ModelAdapters["Other ModelProvider implementations\n(project-supplied)"]
     Interfaces -. implemented by .-> StateImpl["Application StateProvider\n(e.g. character mood, relationship trust)"]
     Interfaces -. implemented by .-> ToolImpl["Application / infrastructure\nTool handlers"]
 ```
 
 Dependencies never point backward: `agent_runtime` never imports an
 application package, and core runtime modules never import KGK, FastAPI, or
-any model-vendor SDK directly — only the two adapter subpackages do, and
-each is the *only* module conceptually aware its external system exists.
+any model-vendor SDK directly — only the adapter subpackages reach external
+systems, and each is the *only* module conceptually aware its external system exists.
 
 ## Package layering
 
@@ -229,6 +232,11 @@ one at a time in arrival order (`RunQueued` is emitted when a run waits). A
 session is released only after the previous run's blocking workers have
 actually finished, so an abandoned worker can never overlap the next run.
 
+`LoggingModelProvider` / `LoggingEmbeddingProvider` (`models/logging.py`) wrap a
+provider and send a `PromptRecord` per call to an application-supplied
+`PromptSink`, picking up run/session ids from `RunControl.context` when one is
+active (and falling back safely when it is not).
+
 `MeteredModelProvider` / `MeteredEmbeddingProvider` wrap any provider: they
 preflight the budget, check cancellation, retry transport failures through
 `RetryPolicy` (each attempt counted), record usage, and emit
@@ -328,10 +336,10 @@ call-site counts, run on every push/PR (`.github/workflows/ci.yml`):
 | `agent_runtime.state` stays generic | Pinned exact export list — a project-specific state model can't be added silently |
 | KGK is adapter-only | `kgk` forbidden as an import token everywhere outside `adapters/kgk/` |
 | FastAPI is adapter-only | `fastapi`/`starlette`/`uvicorn`/`flask`/`django`/`aiohttp`/`quart` forbidden outside `adapters/fastapi/` |
-| No model-vendor SDK anywhere yet | `openai`/`anthropic`/`cohere`/`mistralai`/`groq`/`ollama`/`llama_cpp`/`vllm`/`transformers` forbidden everywhere, no exception directory |
+| No model-vendor SDK in the runtime | `openai`/`anthropic`/`cohere`/`mistralai`/`groq`/`ollama`/`llama_cpp`/`vllm`/`transformers` forbidden everywhere except `adapters/openai_compat/` (which uses plain `httpx`) |
 | All tool execution goes through the Tool Bus | `tool.handler` call-site count pinned to `tools/bus.py` only |
 | Memory writes go through the gateway | `MemoryProvider.commit`/`.retrieve` call-site count pinned to `memory/gateway.py` only |
-| Adapter set can't grow silently | `adapters/` subpackage set pinned to exactly `{kgk, fastapi}` |
+| Adapter set can't grow silently | `adapters/` subpackage set pinned to exactly `{kgk, fastapi, openai_compat}` |
 
 If you add a new adapter, a new subpackage, or a new external dependency,
 update this suite in the same change — see
@@ -348,8 +356,8 @@ Two things are intentionally left unfinished rather than faked, per the
 - **In-flight provider requests** are abandoned, not aborted, when a run is
   cancelled: the run stops waiting and discards the result; whether the
   backend stops work depends on the provider adapter's transport.
-- **KGK's real API shape.** `adapters.kgk.KGKClient` is an illustrative
-  `Protocol`, not a binding to a real KGK SDK this sandbox has never seen.
+- **KGK's real API shape.** `adapters.kgk.KGKClient` is still an illustrative
+  placeholder `Protocol`, not a binding to KGK's API. KGK's real API now exists (`E:\ai\kgk`, `KnowledgeGraphKernel.scope(...)` / `character_runtime(...)`), but this Protocol has not been reconciled with it. MAR's main consumer, CRS (`E:\ai\crs`, which replaced APE in November 2026), does not use this adapter: it talks to KGK directly through its own `MemoryHub` and uses MAR for model calls, run control and the context pipeline.
   `examples/mina_next_integration` is a similarly illustrative stand-in for
   a real consuming project — both prove the *integration shape* works, not
   that a specific external system has been connected. See
